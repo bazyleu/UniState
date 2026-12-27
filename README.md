@@ -74,6 +74,7 @@ pattern or be used to address specific tasks.
         + [State Machine Error Handling](#state-machine-error-handling)
             - [General Error-Handling Principles](#general-error-handling-principles)
             - [State Machine Specific Exceptions](#state-machine-specific-exceptions)
+        + [Debugging State Machines](#debugging-state-machines)
         + [Built-in Support for DI Scopes](#built-in-support-for-di-scopes)
         + [Custom Type Resolvers](#custom-type-resolvers)
         + [Working Without a DI Framework](#working-without-a-di-framework)
@@ -1377,6 +1378,52 @@ During the lifetime of UniState state machine may raise state-machine-specific e
 
 * **`NoSubStatesException`** - derived from `InvalidOperationException`. Thrown by `DefaultCompositeState` if its
   `Execute()` method starts without any SubStates being present.
+
+#### Debugging State Machines
+
+`UniStateDebug.Dump()` returns a text snapshot of all state machines that are running right now. It is plain text, so it
+suits a log, a debug menu, a bug report, the watch window of a debugger, or a coding assistant connected to the Unity
+Editor.
+
+```csharp
+Debug.Log(UniStateDebug.Dump());
+```
+
+For the flow from the [Mobile Game Architecture Guide](#mobile-game-architecture-guide) the snapshot looks like this:
+
+```
+AppRootState    Execute      19.8s
+  HubRootState  Execute      19.5s
+    LevelState  Execute       6.2s  back: LevelIntroState
+recent:
+   19.8s ago  start -> AppRootState
+   19.5s ago  start -> HubRootState
+   18.7s ago  start -> HubDistributionState
+   18.6s ago  HubDistributionState -> HubIdleState
+   13.4s ago  HubIdleState -> RunSetupState
+   10.2s ago  RunSetupState -> LoadoutState
+    7.6s ago  LoadoutState -> LevelIntroState
+    6.2s ago  LevelIntroState -> LevelState
+```
+
+The first part has one line for every running state machine:
+
+* The current state. A nested state machine is indented under the state it was created for. Substates of a composite
+  state are not listed.
+* The phase, `Initialize`, `Execute` or `Exit`, and how long it has been running. A state that hangs in `Initialize` is
+  visible here, although the [state change hook](#state-machine-state-change-hook) has not reported it yet.
+* `back` - the state that `Transition.GoBack()` leads to. It is omitted when `GoBack()` would exit the state machine, and
+  in the `Exit` phase, where the next state is already chosen.
+
+The `recent` part lists the latest 12 transitions and errors of all state machines, the newest last. A transition is
+listed as soon as the state returns it, so the last line also tells where a state that hangs in `Exit` is going to.
+
+A nested state machine is recognized when it is created together with its state, for example injected through the
+constructor. Any other one, such as a singleton or a state machine resolved inside `Execute()`, may be shown as a
+separate root.
+
+State machines are tracked only in the Unity Editor and in development builds. In release builds nothing is tracked, and
+`Dump()` returns a message that says so.
 
 #### Built-in Support for DI Scopes
 

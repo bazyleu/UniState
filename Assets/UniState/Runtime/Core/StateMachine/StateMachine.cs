@@ -7,6 +7,8 @@ namespace UniState
 {
     public class StateMachine : IStateMachine
     {
+        private readonly StateMachineTracker _tracker = StateMachineTracker.Create();
+
         private LimitedStack<StateTransitionInfo> _history;
         private IStateTransitionFactory _transitionFactory;
 
@@ -85,9 +87,11 @@ namespace UniState
 
             try
             {
-                activeStateMetadata.BuildState(initialTransition, initialTransition.StateBehaviourData);
+                _tracker?.HandleStarted(initialTransition);
 
-                await InitializeSafe(activeStateMetadata.State, token);
+                BuildState(activeStateMetadata, initialTransition);
+
+                await InitializeSafe(activeStateMetadata, token);
 
                 ProcessStateChanged(new StateMachineStateChangedData(
                     null,
@@ -97,7 +101,7 @@ namespace UniState
                     initialTransition,
                     StateMachineStateChangeType.Started));
 
-                transitionInfo = await ExecuteSafe(activeStateMetadata.State, token);
+                transitionInfo = await ExecuteSafe(activeStateMetadata, token);
 
                 ProcessTransitionInfo(transitionInfo, activeStateMetadata.TransitionInfo, nextStateMetadata);
 
@@ -107,13 +111,13 @@ namespace UniState
 
                     if (nextStateMetadata.BehaviourData.InitializeOnStateTransition)
                     {
-                        await InitializeSafe(nextStateMetadata.State, token);
+                        await InitializeSafe(nextStateMetadata, token);
                         await ExitAndDisposeSafe(activeStateMetadata, token);
                     }
                     else
                     {
                         await ExitAndDisposeSafe(activeStateMetadata, token);
-                        await InitializeSafe(nextStateMetadata.State, token);
+                        await InitializeSafe(nextStateMetadata, token);
                     }
 
                     activeStateMetadata.CopyData(nextStateMetadata);
@@ -127,7 +131,7 @@ namespace UniState
                         transitionInfo,
                         StateMachineStateChangeType.Changed));
 
-                    transitionInfo = await ExecuteSafe(activeStateMetadata.State, token);
+                    transitionInfo = await ExecuteSafe(activeStateMetadata, token);
 
                     ProcessTransitionInfo(transitionInfo, activeStateMetadata.TransitionInfo, nextStateMetadata);
                 }
@@ -147,6 +151,7 @@ namespace UniState
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
+                _tracker?.RecordCancellation();
                 NotifyCanceled(activeStateMetadata, transitionInfo);
 
                 throw;
@@ -201,6 +206,7 @@ namespace UniState
                 activeStateMetadata.Clear();
 
                 _isExecuting = false;
+                _tracker?.HandleFinished();
 
                 if (disposeException != null)
                 {
@@ -217,6 +223,7 @@ namespace UniState
 
             if (nextTransition.Transition == TransitionType.Exit)
             {
+                _tracker?.RecordTransition(previousTransition, null);
                 return;
             }
 
@@ -229,9 +236,25 @@ namespace UniState
                 _history.Push(previousTransition);
             }
 
+            _tracker?.RecordTransition(previousTransition, item);
+
             if (item != null)
             {
-                stateWithMetadata.BuildState(item, item.StateBehaviourData);
+                BuildState(stateWithMetadata, item);
+            }
+        }
+
+        private void BuildState(StateWithMetadata metadata, StateTransitionInfo transitionInfo)
+        {
+            _tracker?.BeginStateCreation(transitionInfo);
+
+            try
+            {
+                metadata.BuildState(transitionInfo, transitionInfo.StateBehaviourData);
+            }
+            finally
+            {
+                _tracker?.EndStateCreation();
             }
         }
 
@@ -254,11 +277,14 @@ namespace UniState
             return null;
         }
 
-        private async UniTask<StateTransitionInfo> ExecuteSafe(IExecutableState state, CancellationToken token)
+        private async UniTask<StateTransitionInfo> ExecuteSafe(StateWithMetadata metadata, CancellationToken token)
         {
+            var state = metadata.State;
+
             try
             {
                 token.ThrowIfCancellationRequested();
+                _tracker?.EnterPhase(metadata.TransitionInfo, nameof(state.Execute), _history.Peek());
 
                 return await state.Execute(token);
             }
@@ -274,11 +300,15 @@ namespace UniState
             return BuildRecoveryTransition(_transitionFactory);
         }
 
-        private async UniTask InitializeSafe(IExecutableState state, CancellationToken token)
+        private async UniTask InitializeSafe(StateWithMetadata metadata, CancellationToken token)
         {
+            var state = metadata.State;
+
             try
             {
                 token.ThrowIfCancellationRequested();
+                _tracker?.EnterPhase(metadata.TransitionInfo, nameof(state.Initialize), _history.Peek());
+
                 await state.Initialize(token);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -298,6 +328,8 @@ namespace UniState
             try
             {
                 token.ThrowIfCancellationRequested();
+                _tracker?.EnterPhase(metadata.TransitionInfo, nameof(state.Exit));
+
                 await state.Exit(token);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -355,6 +387,8 @@ namespace UniState
 
         private void ProcessError(StateMachineErrorData errorData)
         {
+            _tracker?.RecordError(errorData);
+
             try
             {
                 HandleError(errorData);
