@@ -23,6 +23,9 @@ namespace UniStateTests.Common
                 .Select(line => Regex.Replace(line, @"^ +\d+\.\ds ago  ", string.Empty))
                 .ToArray();
 
+        // Forgets the state machines and the events of other tests.
+        public static void Reset() => StateMachineTracker.Reset();
+
         private static IEnumerable<string> GetLines() => UniStateDebug.Dump().Split('\n');
     }
 }

@@ -1412,18 +1412,43 @@ The first part has one line for every running state machine:
   state are not listed.
 * The phase, `Initialize`, `Execute` or `Exit`, and how long it has been running. A state that hangs in `Initialize` is
   visible here, although the [state change hook](#state-machine-state-change-hook) has not reported it yet.
-* `back` - the state that `Transition.GoBack()` leads to. It is omitted when `GoBack()` would exit the state machine, and
-  in the `Exit` phase, where the next state is already chosen.
+* `back` - the state that `Transition.GoBack()` leads to. It is shown in the `Execute` phase and omitted when `GoBack()`
+  would exit the state machine.
 
-The `recent` part lists the latest 12 transitions and errors of all state machines, the newest last. A transition is
-listed as soon as the state returns it, so the last line also tells where a state that hangs in `Exit` is going to.
+While a state machine moves from one state to the next, its line names both states:
+
+```
+LevelIntroState -> LevelState  Exit          0.4s
+```
+
+`Exit` is the `Exit()` of the first state and `Initialize` is the `Initialize()` of the second one, so a transition that
+hangs shows where it is going. State machines nested in either state stay under this line.
+
+The `recent` part lists the latest 12 events of all state machines, the newest last:
+
+* `start -> A` and `A -> B` - a state is about to be created. A transition is listed as soon as the state returns it.
+* `A -> exit`, `A -> canceled` and `A -> failed` - the run ended: it exited, its token was canceled, or an exception
+  stopped it. A run that ends in the middle of a transition is listed with both states, like `A -> B -> failed`.
+* `StateExecuting in A: InvalidOperationException: Reward is not configured` - an error that was passed to
+  `HandleError()`: its `StateMachineErrorType`, the state, and the type and the first message line of the exception.
+  An error that has no state, for example when the next state cannot be created, names the transition instead:
+  `StateMachineFail in A -> B: ...`.
+
+A state is named by the type the transition asked for, so a state that is requested through an interface is listed
+under the name of the interface. An error names the class of the state that threw.
 
 A nested state machine is recognized when it is created together with its state, for example injected through the
-constructor. Any other one, such as a singleton or a state machine resolved inside `Execute()`, may be shown as a
-separate root.
+constructor, and only for that instance of the state. A state machine that is created at another moment, such as one
+resolved inside `Execute()` or one that belongs to a singleton, may be shown as a separate root or under the state that
+was being created at that moment. A state machine that keeps running after its state is gone is shown as a separate
+root.
 
-State machines are tracked only in the Unity Editor and in development builds. In release builds nothing is tracked, and
-`Dump()` returns a message that says so.
+A run stays in the snapshot until it ends. If a state waits for something that never completes and its token is never
+canceled, its line stays there with a growing time.
+
+State machines are tracked only in the Unity Editor and in development builds. In release builds the tracking is
+compiled out, and `Dump()` returns a message that says so. In the Unity Editor the snapshot is cleared when Play Mode
+starts and when it ends, because the state machines of a stopped session may never finish.
 
 #### Built-in Support for DI Scopes
 

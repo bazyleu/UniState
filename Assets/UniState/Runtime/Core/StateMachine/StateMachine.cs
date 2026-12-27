@@ -87,12 +87,13 @@ namespace UniState
 
             try
             {
-                _tracker?.HandleStarted(initialTransition);
+                _tracker?.BeginStateCreation(initialTransition);
+                activeStateMetadata.BuildState(initialTransition, initialTransition.StateBehaviourData);
+                _tracker?.EndStateCreation();
 
-                BuildState(activeStateMetadata, initialTransition);
+                await InitializeSafe(activeStateMetadata.State, token);
 
-                await InitializeSafe(activeStateMetadata, token);
-
+                _tracker?.EnterExecute(_history.Peek());
                 ProcessStateChanged(new StateMachineStateChangedData(
                     null,
                     activeStateMetadata.TransitionInfo.Creator?.StateType,
@@ -101,7 +102,7 @@ namespace UniState
                     initialTransition,
                     StateMachineStateChangeType.Started));
 
-                transitionInfo = await ExecuteSafe(activeStateMetadata, token);
+                transitionInfo = await ExecuteSafe(activeStateMetadata.State, token);
 
                 ProcessTransitionInfo(transitionInfo, activeStateMetadata.TransitionInfo, nextStateMetadata);
 
@@ -111,18 +112,19 @@ namespace UniState
 
                     if (nextStateMetadata.BehaviourData.InitializeOnStateTransition)
                     {
-                        await InitializeSafe(nextStateMetadata, token);
+                        await InitializeSafe(nextStateMetadata.State, token);
                         await ExitAndDisposeSafe(activeStateMetadata, token);
                     }
                     else
                     {
                         await ExitAndDisposeSafe(activeStateMetadata, token);
-                        await InitializeSafe(nextStateMetadata, token);
+                        await InitializeSafe(nextStateMetadata.State, token);
                     }
 
                     activeStateMetadata.CopyData(nextStateMetadata);
                     nextStateMetadata.Clear();
 
+                    _tracker?.EnterExecute(_history.Peek());
                     ProcessStateChanged(new StateMachineStateChangedData(
                         previousTransition.Creator?.StateType,
                         activeStateMetadata.TransitionInfo.Creator?.StateType,
@@ -131,7 +133,7 @@ namespace UniState
                         transitionInfo,
                         StateMachineStateChangeType.Changed));
 
-                    transitionInfo = await ExecuteSafe(activeStateMetadata, token);
+                    transitionInfo = await ExecuteSafe(activeStateMetadata.State, token);
 
                     ProcessTransitionInfo(transitionInfo, activeStateMetadata.TransitionInfo, nextStateMetadata);
                 }
@@ -223,7 +225,7 @@ namespace UniState
 
             if (nextTransition.Transition == TransitionType.Exit)
             {
-                _tracker?.RecordTransition(previousTransition, null);
+                _tracker?.RecordExit();
                 return;
             }
 
@@ -236,25 +238,15 @@ namespace UniState
                 _history.Push(previousTransition);
             }
 
-            _tracker?.RecordTransition(previousTransition, item);
-
             if (item != null)
             {
-                BuildState(stateWithMetadata, item);
-            }
-        }
-
-        private void BuildState(StateWithMetadata metadata, StateTransitionInfo transitionInfo)
-        {
-            _tracker?.BeginStateCreation(transitionInfo);
-
-            try
-            {
-                metadata.BuildState(transitionInfo, transitionInfo.StateBehaviourData);
-            }
-            finally
-            {
+                _tracker?.BeginStateCreation(item);
+                stateWithMetadata.BuildState(item, item.StateBehaviourData);
                 _tracker?.EndStateCreation();
+            }
+            else
+            {
+                _tracker?.RecordExit();
             }
         }
 
@@ -277,14 +269,11 @@ namespace UniState
             return null;
         }
 
-        private async UniTask<StateTransitionInfo> ExecuteSafe(StateWithMetadata metadata, CancellationToken token)
+        private async UniTask<StateTransitionInfo> ExecuteSafe(IExecutableState state, CancellationToken token)
         {
-            var state = metadata.State;
-
             try
             {
                 token.ThrowIfCancellationRequested();
-                _tracker?.EnterPhase(metadata.TransitionInfo, nameof(state.Execute), _history.Peek());
 
                 return await state.Execute(token);
             }
@@ -300,14 +289,12 @@ namespace UniState
             return BuildRecoveryTransition(_transitionFactory);
         }
 
-        private async UniTask InitializeSafe(StateWithMetadata metadata, CancellationToken token)
+        private async UniTask InitializeSafe(IExecutableState state, CancellationToken token)
         {
-            var state = metadata.State;
-
             try
             {
                 token.ThrowIfCancellationRequested();
-                _tracker?.EnterPhase(metadata.TransitionInfo, nameof(state.Initialize), _history.Peek());
+                _tracker?.EnterPhase(nameof(state.Initialize));
 
                 await state.Initialize(token);
             }
@@ -328,7 +315,7 @@ namespace UniState
             try
             {
                 token.ThrowIfCancellationRequested();
-                _tracker?.EnterPhase(metadata.TransitionInfo, nameof(state.Exit));
+                _tracker?.EnterPhase(nameof(state.Exit));
 
                 await state.Exit(token);
             }
