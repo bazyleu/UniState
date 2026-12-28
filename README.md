@@ -74,6 +74,7 @@ pattern or be used to address specific tasks.
         + [State Machine Error Handling](#state-machine-error-handling)
             - [General Error-Handling Principles](#general-error-handling-principles)
             - [State Machine Specific Exceptions](#state-machine-specific-exceptions)
+        + [Debugging State Machines](#debugging-state-machines)
         + [Built-in Support for DI Scopes](#built-in-support-for-di-scopes)
         + [Custom Type Resolvers](#custom-type-resolvers)
         + [Working Without a DI Framework](#working-without-a-di-framework)
@@ -1377,6 +1378,77 @@ During the lifetime of UniState state machine may raise state-machine-specific e
 
 * **`NoSubStatesException`** - derived from `InvalidOperationException`. Thrown by `DefaultCompositeState` if its
   `Execute()` method starts without any SubStates being present.
+
+#### Debugging State Machines
+
+`UniStateDebug.Dump()` returns a text snapshot of all state machines that are running right now. It is plain text, so it
+suits a log, a debug menu, a bug report, the watch window of a debugger, or a coding assistant connected to the Unity
+Editor.
+
+```csharp
+Debug.Log(UniStateDebug.Dump());
+```
+
+For the flow from the [Mobile Game Architecture Guide](#mobile-game-architecture-guide) the snapshot looks like this:
+
+```
+AppRootState    Execute      19.8s
+  HubRootState  Execute      19.5s
+    LevelState  Execute       6.2s  back: LevelIntroState
+recent:
+   19.8s ago  start -> AppRootState
+   19.5s ago  start -> HubRootState
+   18.7s ago  start -> HubDistributionState
+   18.6s ago  HubDistributionState -> HubIdleState
+   13.4s ago  HubIdleState -> RunSetupState
+   10.2s ago  RunSetupState -> LoadoutState
+    7.6s ago  LoadoutState -> LevelIntroState
+    6.2s ago  LevelIntroState -> LevelState
+```
+
+The first part has one line for every running state machine:
+
+* The current state. A nested state machine is indented under the state it was created for. Substates of a composite
+  state are not listed.
+* The phase, `Initialize`, `Execute` or `Exit`, and how long it has been running. A state that hangs in `Initialize` is
+  visible here, although the [state change hook](#state-machine-state-change-hook) has not reported it yet.
+* `back` - the state that `Transition.GoBack()` leads to. It is shown in the `Execute` phase and omitted when `GoBack()`
+  would exit the state machine.
+
+While a state machine moves from one state to the next, its line names both states:
+
+```
+LevelIntroState -> LevelState  Exit          0.4s
+```
+
+`Exit` is the `Exit()` of the first state and `Initialize` is the `Initialize()` of the second one, so a transition that
+hangs shows where it is going. State machines nested in either state stay under this line.
+
+The `recent` part lists the latest 12 events of all state machines, the newest last:
+
+* `start -> A` and `A -> B` - a state is about to be created. A transition is listed as soon as the state returns it.
+* `A -> exit`, `A -> canceled` and `A -> failed` - the run ended: it exited, its token was canceled, or an exception
+  stopped it. A run that ends in the middle of a transition is listed with both states, like `A -> B -> failed`.
+* `StateExecuting in A: InvalidOperationException: Reward is not configured` - an error that was passed to
+  `HandleError()`: its `StateMachineErrorType`, the state, and the type and the first message line of the exception.
+  An error that has no state, for example when the next state cannot be created, names the transition instead:
+  `StateMachineFail in A -> B: ...`.
+
+A state is named by the type the transition asked for, so a state that is requested through an interface is listed
+under the name of the interface. An error names the class of the state that threw.
+
+A nested state machine is recognized when it is created together with its state, for example injected through the
+constructor, and only for that instance of the state. A state machine that is created at another moment, such as one
+resolved inside `Execute()` or one that belongs to a singleton, may be shown as a separate root or under the state that
+was being created at that moment. A state machine that keeps running after its state is gone is shown as a separate
+root.
+
+A run stays in the snapshot until it ends. If a state waits for something that never completes and its token is never
+canceled, its line stays there with a growing time.
+
+State machines are tracked only in the Unity Editor and in development builds. In release builds the tracking is
+compiled out, and `Dump()` returns a message that says so. In the Unity Editor the snapshot is cleared when Play Mode
+starts and when it ends, because the state machines of a stopped session may never finish.
 
 #### Built-in Support for DI Scopes
 

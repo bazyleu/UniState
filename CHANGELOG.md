@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- `UniStateDebug.Dump()` — text snapshot of all running state machines for debugging, works in the Unity Editor and in development builds; in release builds the tracking is compiled out
+  - Current states as a tree of nested state machines, each with its phase, the time spent in it and the `GoBack()` target; a state machine in the middle of a transition is listed with both states
+  - The latest transitions, errors and run ends (exit, cancellation, failure) of all state machines
+
+
 ## [1.12.1]
 
 ### Changed

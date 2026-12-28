@@ -7,6 +7,8 @@ namespace UniState
 {
     public class StateMachine : IStateMachine
     {
+        private readonly StateMachineTracker _tracker = StateMachineTracker.Create();
+
         private LimitedStack<StateTransitionInfo> _history;
         private IStateTransitionFactory _transitionFactory;
 
@@ -85,10 +87,13 @@ namespace UniState
 
             try
             {
+                _tracker?.BeginStateCreation(initialTransition);
                 activeStateMetadata.BuildState(initialTransition, initialTransition.StateBehaviourData);
+                _tracker?.EndStateCreation();
 
                 await InitializeSafe(activeStateMetadata.State, token);
 
+                _tracker?.EnterExecute(_history.Peek());
                 ProcessStateChanged(new StateMachineStateChangedData(
                     null,
                     activeStateMetadata.TransitionInfo.Creator?.StateType,
@@ -119,6 +124,7 @@ namespace UniState
                     activeStateMetadata.CopyData(nextStateMetadata);
                     nextStateMetadata.Clear();
 
+                    _tracker?.EnterExecute(_history.Peek());
                     ProcessStateChanged(new StateMachineStateChangedData(
                         previousTransition.Creator?.StateType,
                         activeStateMetadata.TransitionInfo.Creator?.StateType,
@@ -147,6 +153,7 @@ namespace UniState
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
+                _tracker?.RecordCancellation();
                 NotifyCanceled(activeStateMetadata, transitionInfo);
 
                 throw;
@@ -201,6 +208,7 @@ namespace UniState
                 activeStateMetadata.Clear();
 
                 _isExecuting = false;
+                _tracker?.HandleFinished();
 
                 if (disposeException != null)
                 {
@@ -217,6 +225,7 @@ namespace UniState
 
             if (nextTransition.Transition == TransitionType.Exit)
             {
+                _tracker?.RecordExit();
                 return;
             }
 
@@ -231,7 +240,13 @@ namespace UniState
 
             if (item != null)
             {
+                _tracker?.BeginStateCreation(item);
                 stateWithMetadata.BuildState(item, item.StateBehaviourData);
+                _tracker?.EndStateCreation();
+            }
+            else
+            {
+                _tracker?.RecordExit();
             }
         }
 
@@ -279,6 +294,8 @@ namespace UniState
             try
             {
                 token.ThrowIfCancellationRequested();
+                _tracker?.EnterPhase(nameof(state.Initialize));
+
                 await state.Initialize(token);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -298,6 +315,8 @@ namespace UniState
             try
             {
                 token.ThrowIfCancellationRequested();
+                _tracker?.EnterPhase(nameof(state.Exit));
+
                 await state.Exit(token);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -355,6 +374,8 @@ namespace UniState
 
         private void ProcessError(StateMachineErrorData errorData)
         {
+            _tracker?.RecordError(errorData);
+
             try
             {
                 HandleError(errorData);
