@@ -10,7 +10,7 @@ namespace UniState
         private readonly StateMachineTracker _tracker = StateMachineTracker.Create();
 
         private LimitedStack<StateTransitionInfo> _history;
-        private IStateTransitionFactory _transitionFactory;
+        private StateTransitionFactory _transitionFactory;
 
         public bool IsExecuting => _isExecuting;
         protected virtual int MaxHistorySize => 15;
@@ -19,7 +19,16 @@ namespace UniState
 
         public virtual void SetResolver(ITypeResolver resolver)
         {
-            _transitionFactory = new StateTransitionFactory(resolver);
+            if (_transitionFactory == null)
+            {
+                _transitionFactory = new StateTransitionFactory(resolver);
+            }
+            else
+            {
+                // The states of a run and the transitions in its history hold the transition factory,
+                // so it is kept and only gets the new resolver.
+                _transitionFactory.Resolver = resolver;
+            }
         }
 
         public virtual async UniTask Execute<TState>(CancellationToken token) where TState : class, IState<EmptyPayload>
@@ -104,7 +113,7 @@ namespace UniState
 
                 transitionInfo = await ExecuteSafe(activeStateMetadata.State, token);
 
-                ProcessTransitionInfo(transitionInfo, activeStateMetadata.TransitionInfo, nextStateMetadata);
+                ProcessTransitionInfo(transitionInfo, activeStateMetadata, nextStateMetadata);
 
                 while (!nextStateMetadata.IsEmpty && !token.IsCancellationRequested)
                 {
@@ -135,7 +144,7 @@ namespace UniState
 
                     transitionInfo = await ExecuteSafe(activeStateMetadata.State, token);
 
-                    ProcessTransitionInfo(transitionInfo, activeStateMetadata.TransitionInfo, nextStateMetadata);
+                    ProcessTransitionInfo(transitionInfo, activeStateMetadata, nextStateMetadata);
                 }
 
                 var exitedTransition = activeStateMetadata.TransitionInfo;
@@ -207,6 +216,9 @@ namespace UniState
 
                 activeStateMetadata.Clear();
 
+                // The transitions hold the payloads of their states, and the state machine can outlive the run.
+                _history.Clear();
+
                 _isExecuting = false;
                 _tracker?.HandleFinished();
 
@@ -218,10 +230,10 @@ namespace UniState
         }
 
         private void ProcessTransitionInfo(StateTransitionInfo nextTransition,
-            StateTransitionInfo previousTransition,
-            StateWithMetadata stateWithMetadata)
+            StateWithMetadata activeState,
+            StateWithMetadata nextState)
         {
-            stateWithMetadata.Clear();
+            nextState.Clear();
 
             if (nextTransition.Transition == TransitionType.Exit)
             {
@@ -233,15 +245,17 @@ namespace UniState
 
             var item = transitionToState ? nextTransition : GetInfoFromHistory(nextTransition);
 
-            if (transitionToState && previousTransition.CanBeAddedToHistory())
+            // The behaviour of the created state decides: its transition has the behaviour of the type it asked for,
+            // which can be an interface or an abstract class without StateBehaviourAttribute.
+            if (transitionToState && activeState.BehaviourData?.ProhibitReturnToState != true)
             {
-                _history.Push(previousTransition);
+                _history.Push(activeState.TransitionInfo);
             }
 
             if (item != null)
             {
                 _tracker?.BeginStateCreation(item);
-                stateWithMetadata.BuildState(item, item.StateBehaviourData);
+                nextState.BuildState(item, item.StateBehaviourData);
                 _tracker?.EndStateCreation();
             }
             else
@@ -275,7 +289,16 @@ namespace UniState
             {
                 token.ThrowIfCancellationRequested();
 
-                return await state.Execute(token);
+                var transition = await state.Execute(token);
+
+                if (transition == null)
+                {
+                    throw new InvalidOperationException(
+                        $"{state.GetType().Name}.Execute() returned null instead of a transition. " +
+                        "Return a transition created by the Transition property, such as Transition.GoToExit().");
+                }
+
+                return transition;
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {

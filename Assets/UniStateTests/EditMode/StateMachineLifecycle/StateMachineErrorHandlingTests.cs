@@ -43,6 +43,28 @@ namespace UniStateTests.EditMode.StateMachineLifecycle
         }
 
         [Test]
+        public void Execute_WhenStateReturnsNullTransition_ReportsErrorForStateAndRecovers()
+        {
+            var resolver = new TestResolver();
+            var stateMachine = new RecordingStateMachine();
+            stateMachine.SetResolver(resolver);
+
+            Assert.DoesNotThrow(() =>
+                stateMachine.Execute<BeforeNullTransitionState>(CancellationToken.None).GetAwaiter().GetResult());
+
+            Assert.NotNull(stateMachine.LastError);
+            Assert.AreEqual(StateMachineErrorType.StateExecuting, stateMachine.LastError.ErrorType);
+            Assert.AreSame(resolver.NullTransitionState, stateMachine.LastError.State);
+            Assert.IsInstanceOf<InvalidOperationException>(stateMachine.LastError.Exception);
+            StringAssert.Contains(nameof(NullTransitionState), stateMachine.LastError.Exception.Message);
+
+            // The recovery transition returned to the previous state, and the failed state was exited as usual.
+            Assert.AreEqual(2, resolver.BeforeNullTransitionStateExecutions);
+            Assert.AreEqual(1, resolver.NullTransitionState.ExitCount);
+            Assert.False(stateMachine.IsExecuting);
+        }
+
+        [Test]
         public void Execute_WithoutResolver_ThrowsInvalidOperationException()
         {
             var stateMachine = new StateMachine();
@@ -76,6 +98,8 @@ namespace UniStateTests.EditMode.StateMachineLifecycle
         private sealed class TestResolver : ITypeResolver
         {
             public ThrowingExecuteState ThrowingState { get; private set; }
+            public NullTransitionState NullTransitionState { get; private set; }
+            public int BeforeNullTransitionStateExecutions { get; set; }
 
             public object Resolve(Type type)
             {
@@ -87,6 +111,16 @@ namespace UniStateTests.EditMode.StateMachineLifecycle
                 if (type == typeof(ForeignCancellationState))
                 {
                     return new ForeignCancellationState();
+                }
+
+                if (type == typeof(BeforeNullTransitionState))
+                {
+                    return new BeforeNullTransitionState(this);
+                }
+
+                if (type == typeof(NullTransitionState))
+                {
+                    return NullTransitionState = new NullTransitionState();
                 }
 
                 throw new InvalidOperationException(type.FullName);
@@ -111,6 +145,40 @@ namespace UniStateTests.EditMode.StateMachineLifecycle
         {
             public override UniTask<StateTransitionInfo> Execute(CancellationToken token) =>
                 throw new OperationCanceledException();
+        }
+
+        private sealed class BeforeNullTransitionState : StateBase
+        {
+            private readonly TestResolver _resolver;
+
+            public BeforeNullTransitionState(TestResolver resolver)
+            {
+                _resolver = resolver;
+            }
+
+            public override UniTask<StateTransitionInfo> Execute(CancellationToken token)
+            {
+                _resolver.BeforeNullTransitionStateExecutions++;
+
+                return UniTask.FromResult(_resolver.BeforeNullTransitionStateExecutions == 1
+                    ? Transition.GoTo<NullTransitionState>()
+                    : Transition.GoToExit());
+            }
+        }
+
+        private sealed class NullTransitionState : StateBase
+        {
+            public int ExitCount { get; private set; }
+
+            public override UniTask<StateTransitionInfo> Execute(CancellationToken token) =>
+                UniTask.FromResult<StateTransitionInfo>(null);
+
+            public override UniTask Exit(CancellationToken token)
+            {
+                ExitCount++;
+
+                return UniTask.CompletedTask;
+            }
         }
     }
 }

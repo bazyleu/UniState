@@ -7,6 +7,12 @@
   - Current states as a tree of nested state machines, each with its phase, the time spent in it and the `GoBack()` target; a state machine in the middle of a transition is listed with both states
   - The latest transitions, errors and run ends (exit, cancellation, failure) of all state machines
 
+### Fixed
+- `SetResolver` called while the state machine is executing applies to every state created after the call, including a state re-created by `GoBack`; states reached through transitions used to be resolved through the previous resolver until a recovery transition or the next `Execute`
+- `[StateBehaviour]` is no longer ignored for a state requested through an interface or an abstract class (`Transition.GoTo<IFooState>()`): `ProhibitReturnToState` and `InitializeOnStateTransition` are read from the class of the created state
+- A state that returns `null` from `Execute` no longer stops the state machine with a `NullReferenceException`; the failure reaches `HandleError` as `StateMachineErrorType.StateExecuting` with the state and a descriptive `InvalidOperationException`, followed by the recovery transition
+- The history of a finished run, together with the payloads of its states, is released when the run ends instead of at the start of the next run
+
 
 ## [1.12.1]
 
