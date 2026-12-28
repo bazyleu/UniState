@@ -1142,6 +1142,9 @@ public class BazState: StateBase
 }
 ```
 
+The attribute also applies to a state that is requested through an interface or an abstract class, as in
+`Transition.GoTo<IFooState>()`: it is read from the class that implements the requested type.
+
 ### State Machine
 
 The state machine is the entry point into the framework, responsible for running states.

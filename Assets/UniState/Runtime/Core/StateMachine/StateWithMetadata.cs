@@ -16,6 +16,14 @@ namespace UniState
         {
             TransitionInfo = transitionInfo;
             State = transitionInfo.Creator.Create();
+
+            // The transition asked for an interface or an abstract class, or it has no behaviour at all.
+            // StateBehaviourAttribute is then on the class of the state, which is known only now.
+            if (State != null && (behaviourData == null || behaviourData.IsDefinedByImplementation))
+            {
+                behaviourData = StateTransitionFactory.GetBehaviourData(State.GetType());
+            }
+
             BehaviourData = behaviourData;
 
             _disposed = false;

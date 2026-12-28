@@ -30,7 +30,7 @@ namespace UniState
             {
                 Creator = factory,
                 Transition = TransitionType.State,
-                StateBehaviourData = BuildStateBehaviourData(typeof(TState))
+                StateBehaviourData = GetBehaviourData(typeof(TState))
             };
         }
 
@@ -45,7 +45,7 @@ namespace UniState
             {
                 Creator = factory,
                 Transition = TransitionType.State,
-                StateBehaviourData = BuildStateBehaviourData(typeof(TState))
+                StateBehaviourData = GetBehaviourData(typeof(TState))
             };
         }
 
@@ -61,14 +61,17 @@ namespace UniState
 
         public StateTransitionInfo CreateExitTransition() => new() { Transition = TransitionType.Exit };
 
-        private StateBehaviourData BuildStateBehaviourData(Type stateType)
+        internal static StateBehaviourData GetBehaviourData(Type stateType)
         {
             if (BehaviourDataCache.TryGetValue(stateType, out var cachedData))
             {
                 return cachedData;
             }
 
-            var data = new StateBehaviourData();
+            var data = new StateBehaviourData
+            {
+                IsDefinedByImplementation = stateType.IsInterface || stateType.IsAbstract
+            };
 
             var attribute =
                 (StateBehaviourAttribute)Attribute.GetCustomAttribute(stateType, typeof(StateBehaviourAttribute));

@@ -113,7 +113,7 @@ namespace UniState
 
                 transitionInfo = await ExecuteSafe(activeStateMetadata.State, token);
 
-                ProcessTransitionInfo(transitionInfo, activeStateMetadata.TransitionInfo, nextStateMetadata);
+                ProcessTransitionInfo(transitionInfo, activeStateMetadata, nextStateMetadata);
 
                 while (!nextStateMetadata.IsEmpty && !token.IsCancellationRequested)
                 {
@@ -144,7 +144,7 @@ namespace UniState
 
                     transitionInfo = await ExecuteSafe(activeStateMetadata.State, token);
 
-                    ProcessTransitionInfo(transitionInfo, activeStateMetadata.TransitionInfo, nextStateMetadata);
+                    ProcessTransitionInfo(transitionInfo, activeStateMetadata, nextStateMetadata);
                 }
 
                 var exitedTransition = activeStateMetadata.TransitionInfo;
@@ -227,10 +227,10 @@ namespace UniState
         }
 
         private void ProcessTransitionInfo(StateTransitionInfo nextTransition,
-            StateTransitionInfo previousTransition,
-            StateWithMetadata stateWithMetadata)
+            StateWithMetadata activeState,
+            StateWithMetadata nextState)
         {
-            stateWithMetadata.Clear();
+            nextState.Clear();
 
             if (nextTransition.Transition == TransitionType.Exit)
             {
@@ -242,15 +242,17 @@ namespace UniState
 
             var item = transitionToState ? nextTransition : GetInfoFromHistory(nextTransition);
 
-            if (transitionToState && previousTransition.CanBeAddedToHistory())
+            // The behaviour of the created state decides: its transition has the behaviour of the type it asked for,
+            // which can be an interface or an abstract class without StateBehaviourAttribute.
+            if (transitionToState && activeState.BehaviourData?.ProhibitReturnToState != true)
             {
-                _history.Push(previousTransition);
+                _history.Push(activeState.TransitionInfo);
             }
 
             if (item != null)
             {
                 _tracker?.BeginStateCreation(item);
-                stateWithMetadata.BuildState(item, item.StateBehaviourData);
+                nextState.BuildState(item, item.StateBehaviourData);
                 _tracker?.EndStateCreation();
             }
             else
