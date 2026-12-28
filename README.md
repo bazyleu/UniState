@@ -73,6 +73,7 @@ pattern or be used to address specific tasks.
         + [State Machine State Change Hook](#state-machine-state-change-hook)
         + [State Machine Error Handling](#state-machine-error-handling)
             - [General Error-Handling Principles](#general-error-handling-principles)
+            - [Cancellation Behavior](#cancellation-behavior)
             - [State Machine Specific Exceptions](#state-machine-specific-exceptions)
         + [Debugging State Machines](#debugging-state-machines)
         + [Built-in Support for DI Scopes](#built-in-support-for-di-scopes)
@@ -91,7 +92,7 @@ pattern or be used to address specific tasks.
         + [Step 4: Set up the scene](#step-4-set-up-the-scene)
 - [Changelog](#changelog)
 - [Upgrade Guide](#upgrade-guide)
-    * [Upgrading from Versions < 1.11.0](#upgrading-from-versions--1110)
+    * [Upgrading from Versions < 1.12.0](#upgrading-from-versions--1120)
     * [Upgrading from Versions < 1.5.0](#upgrading-from-versions--150)
 - [Integrations](#integrations)
     * [VContainer](#vcontainer)
@@ -304,6 +305,13 @@ state machine, ensuring they are properly cleaned up after the state machine exi
     // When the StateMachine completes its execution, RootShopPopupState finishes and releases its resources.
     public class RootShopPopupState : StateBase
     {
+        private readonly IStateMachine _stateMachine;
+
+        public RootShopPopupState(IStateMachine stateMachine)
+        {
+            _stateMachine = stateMachine;
+        }
+
         public override async UniTask Initialize(CancellationToken token) 
         {
             // Load ShopView (a Unity GameObject) and create an IDisposable handler that 
@@ -315,11 +323,9 @@ state machine, ensuring they are properly cleaned up after the state machine exi
     
         public override async UniTask<StateTransitionInfo> Execute(CancellationToken token)
         {
-            var stateMachine = StateMachineFactory.Create<StateMachine>();
-            
             // Run the internal state machine for ShopPopup.
             // In all states inside this state machine, all resources allocated in this state will be available.
-            await stateMachine.Execute<ShopPopupIdleState>(token);
+            await _stateMachine.Execute<ShopPopupIdleState>(token);
 
             return Transition.GoBack();
         }
@@ -946,14 +952,24 @@ public class FooStateWithPayload : StateBase<FooPayload>
 //Custom State Implementation
 public class CustomFooState : IState<MyParams>
 {
+    private MyParams _payload;
+    private IStateTransitionFacade _transition;
+
+    // The state machine calls both setters right after the state is created
+    public void SetPayload(MyParams payload) => _payload = payload;
+
+    public void SetTransitionFacade(IStateTransitionFacade transitionFacade) => _transition = transitionFacade;
+
     public async UniTask Initialize(CancellationToken token) 
     {
         // Initialization logic
     }
 
-    public async UniTask<StateTransitionInfo> Execute(MyParams payload, CancellationToken token) 
+    public async UniTask<StateTransitionInfo> Execute(CancellationToken token) 
     {
-        // Execution logic with payload
+        // Execution logic with _payload
+
+        return _transition.GoToExit();
     }
 
     public async UniTask Exit(CancellationToken token)
@@ -1184,7 +1200,7 @@ desired entry state.
 await stateMachine.Execute<FooState>(cts.Token);
 
 var payload = new BarPayload();
-await stateMachine.Execute<BarState>(payload, cts.Token);
+await stateMachine.Execute<BarState, BarPayload>(payload, cts.Token);
 ```
 
 A state machine supports only one active execution flow.  
@@ -1214,8 +1230,12 @@ public class RootGameplayState : StateBase
 
     public override async UniTask<StateTransitionInfo> Execute(CancellationToken token)
     {
-        // Run UI-related flow in parallel
-        _uiMachine.Execute<UiRootState>(token).Forget();
+        // Run UI-related flow in parallel and stop it when this state is disposed
+        var uiCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+        Disposables.Add(uiCts);
+        Disposables.Add(() => uiCts.Cancel());
+
+        _uiMachine.Execute<UiRootState>(uiCts.Token).Forget();
 
         // Run logic and await completion
         await _logicMachine.Execute<LogicRootState>(token);
@@ -1224,6 +1244,9 @@ public class RootGameplayState : StateBase
     }
 }
 ```
+
+A nested state machine does not stop on its own when the state that launched it finishes. Either await it, like
+`_logicMachine`, or run it with a token that is canceled together with the state, like `_uiMachine`.
 
 
 #### State Machine History
@@ -1461,12 +1484,14 @@ starts and when it ends, because the state machines of a stopped session may nev
 
 UniState natively supports sub-containers and sub-contexts available in modern DI frameworks.
 
-A state machine uses the **container scope in which it was registered**:
+A state machine uses the **container scope it is resolved from**:
 
-* Registered in the root container → its context is the root.
-* Registered in a child container → its context is that child.
+* Resolved from the root container → its context is the root.
+* Resolved from a child container → its context is that child, even if the state machine is registered in a parent
+  container.
 
 All states created by the machine - and every dependency those states request - are resolved through this context.
+A state machine registered as a singleton gets its context once, when it is created.
 
 To switch the context at runtime call **`SetResolver(ITypeResolver)`** with a resolver obtained from any container or sub-container:
 ```csharp
@@ -1496,7 +1521,7 @@ public class ZenjectAutoBindTypeResolver : ITypeResolver
     {
         if (!type.IsAbstract && !type.IsInterface && !_container.HasBinding(type))
         {
-            _container.BindState(type);
+            _container.BindInterfacesAndSelfTo(type).AsTransient();
         }
 
         return _container.Resolve(type);
@@ -1549,8 +1574,6 @@ An example of `ITypeResolver` without DI framework and state machine running:
             await stateMachine.Execute<FooState>(CancellationToken.None);
         }
     }
-}
-
 ```
 
 ### Composite State
@@ -1562,7 +1585,7 @@ simultaneously. They consist of various independent sub states, each with its ow
 
 To create a composite state, inherit from `CompositeStateBase` (or implement the `ICompositeState` interface for more
 detailed control). You can also use the ready-made implementation `DefaultCompositeState` (see
-the [DefaultCompositeState](#defaultcompositestate) section). No additional actions are needed.
+the [Default Composite State](#default-composite-state) section). No additional actions are needed.
 
 #### SubState
 
@@ -1604,11 +1627,11 @@ internal class FooCompositeState : DefaultCompositeState
 {
 }
 
-internal class BazSubState : SubStateBase<DefaultCompositeState>
+internal class BazSubState : SubStateBase<FooCompositeState>
 {
 }
 
-internal class BarSubState : SubStateBase<DefaultCompositeState>
+internal class BarSubState : SubStateBase<FooCompositeState>
 {
 }
 ```
