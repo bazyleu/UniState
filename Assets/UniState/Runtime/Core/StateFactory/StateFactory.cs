@@ -6,6 +6,7 @@ namespace UniState
     public class StateFactory<TState, TPayload> : IStateCreator where TState : class, IState<TPayload>
     {
         private readonly ITypeResolver _resolver;
+        private readonly StateTransitionFactory _transitionFactory;
 
         private TPayload _payload;
         private IStateTransitionFacade _transitionFacade;
@@ -17,6 +18,13 @@ namespace UniState
             _resolver = resolver;
         }
 
+        // The resolver of a state machine can be replaced before the state is created, for example while
+        // the transition waits in the history, so Create() takes it from the transition factory.
+        internal StateFactory(StateTransitionFactory transitionFactory)
+        {
+            _transitionFactory = transitionFactory;
+        }
+
         public void Setup(TPayload payload, IStateTransitionFacade transitionFacade)
         {
             _payload = payload;
@@ -25,11 +33,12 @@ namespace UniState
 
         public IExecutableState Create()
         {
-            var state = _resolver.Resolve<TState>();
+            var resolver = _transitionFactory == null ? _resolver : _transitionFactory.Resolver;
+            var state = resolver.Resolve<TState>();
 
             if (state is ICompositeState<TPayload> compositeState)
             {
-                var subStatesLinked = _resolver.Resolve<IEnumerable<ISubState<TState, TPayload>>>();
+                var subStatesLinked = resolver.Resolve<IEnumerable<ISubState<TState, TPayload>>>();
                 compositeState.SetSubStates(subStatesLinked);
             }
 

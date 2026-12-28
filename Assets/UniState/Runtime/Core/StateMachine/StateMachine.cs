@@ -10,7 +10,7 @@ namespace UniState
         private readonly StateMachineTracker _tracker = StateMachineTracker.Create();
 
         private LimitedStack<StateTransitionInfo> _history;
-        private IStateTransitionFactory _transitionFactory;
+        private StateTransitionFactory _transitionFactory;
 
         public bool IsExecuting => _isExecuting;
         protected virtual int MaxHistorySize => 15;
@@ -19,7 +19,16 @@ namespace UniState
 
         public virtual void SetResolver(ITypeResolver resolver)
         {
-            _transitionFactory = new StateTransitionFactory(resolver);
+            if (_transitionFactory == null)
+            {
+                _transitionFactory = new StateTransitionFactory(resolver);
+            }
+            else
+            {
+                // The states of a run and the transitions in its history hold the transition factory,
+                // so it is kept and only gets the new resolver.
+                _transitionFactory.Resolver = resolver;
+            }
         }
 
         public virtual async UniTask Execute<TState>(CancellationToken token) where TState : class, IState<EmptyPayload>

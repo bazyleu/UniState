@@ -7,19 +7,22 @@ namespace UniState
     {
         private static readonly ConcurrentDictionary<Type, StateBehaviourData> BehaviourDataCache = new();
 
-        private readonly ITypeResolver _resolver;
         private readonly IStateTransitionFacade _transitionFacade;
+
+        // A state machine replaces the resolver in SetResolver(). A state is resolved through the resolver that
+        // is set at the moment the state is created, so this is a field that a state factory reads directly.
+        internal ITypeResolver Resolver;
 
         public StateTransitionFactory(ITypeResolver resolver)
         {
-            _resolver = resolver;
+            Resolver = resolver;
             _transitionFacade = new StateTransitionFacade(this);
         }
 
         public StateTransitionInfo CreateStateTransition<TState, TPayload>(TPayload payload)
             where TState : class, IState<TPayload>
         {
-            var factory = new StateFactory<TState, TPayload>(_resolver);
+            var factory = new StateFactory<TState, TPayload>(this);
 
             factory.Setup(payload, _transitionFacade);
 
@@ -34,7 +37,7 @@ namespace UniState
         public StateTransitionInfo CreateStateTransition<TState>()
             where TState : class, IState<EmptyPayload>
         {
-            var factory = new StateFactory<TState, EmptyPayload>(_resolver);
+            var factory = new StateFactory<TState, EmptyPayload>(this);
 
             factory.Setup(EmptyPayload.Instance, _transitionFacade);
 

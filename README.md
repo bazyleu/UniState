@@ -1469,10 +1469,11 @@ var newResolver = container.ToTypeResolver();
 stateMachine.SetResolver(newResolver);
 ```
 
-`SetResolver()` can be called at any time, including while the machine is executing: states created after the call are
-resolved through the new context, while states that already exist keep the context they were created with. If a state
-machine is created manually (without a DI integration), `SetResolver()` must be called before `Execute()` - otherwise
-`Execute()` throws an `InvalidOperationException`.
+`SetResolver()` can be called at any time, including while the machine is executing: every state created after the
+call, including a state that the machine returns to with `GoBack()`, is resolved through the new context, while states
+that already exist keep the dependencies they were created with. If a state machine is created manually (without a DI
+integration), `SetResolver()` must be called before `Execute()` - otherwise `Execute()` throws an
+`InvalidOperationException`.
 
 #### Custom Type Resolvers
 
