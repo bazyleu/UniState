@@ -286,7 +286,16 @@ namespace UniState
             {
                 token.ThrowIfCancellationRequested();
 
-                return await state.Execute(token);
+                var transition = await state.Execute(token);
+
+                if (transition == null)
+                {
+                    throw new InvalidOperationException(
+                        $"{state.GetType().Name}.Execute() returned null instead of a transition. " +
+                        "Return a transition created by the Transition property, such as Transition.GoToExit().");
+                }
+
+                return transition;
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {

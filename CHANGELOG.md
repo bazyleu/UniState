@@ -10,6 +10,7 @@
 ### Fixed
 - `SetResolver` called while the state machine is executing applies to every state created after the call, including a state re-created by `GoBack`; states reached through transitions used to be resolved through the previous resolver until a recovery transition or the next `Execute`
 - `[StateBehaviour]` is no longer ignored for a state requested through an interface or an abstract class (`Transition.GoTo<IFooState>()`): `ProhibitReturnToState` and `InitializeOnStateTransition` are read from the class of the created state
+- A state that returns `null` from `Execute` no longer stops the state machine with a `NullReferenceException`; the failure reaches `HandleError` as `StateMachineErrorType.StateExecuting` with the state and a descriptive `InvalidOperationException`, followed by the recovery transition
 
 
 ## [1.12.1]

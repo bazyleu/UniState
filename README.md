@@ -1358,6 +1358,10 @@ public class BarStateMachine : StateMachine
 }
 ```
 
+A state that returns `null` from `Execute()` instead of a transition is handled the same way: `HandleError` receives
+`StateMachineErrorType.StateExecuting` with an `InvalidOperationException` that names the state, and the recovery
+transition follows.
+
 ##### Cancellation Behavior
 
 Canceling the token passed to `Execute()` aborts the run:
