@@ -216,6 +216,9 @@ namespace UniState
 
                 activeStateMetadata.Clear();
 
+                // The transitions hold the payloads of their states, and the state machine can outlive the run.
+                _history.Clear();
+
                 _isExecuting = false;
                 _tracker?.HandleFinished();
 
