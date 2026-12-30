@@ -1,7 +1,13 @@
 # Repository Guidelines
 
 ## Project Structure
-The repository is a Unity project hosting the `com.bazyleu.unistate` UPM package. The shipped package lives in `Assets/UniState/` — `package.json` plus `Runtime/`, with the core state machine in `Runtime/Core/` and the optional DI integrations (VContainer, Zenject, Reflex) in `Runtime/Integrations/`, each compiled under its `UNISTATE_*_SUPPORT` define. Everything else is not shipped to consumers: `Assets/UniStateTests/` (EditMode and PlayMode tests), `Assets/Benchmarks/`, `Assets/Examples/`, `Packages/` and `ProjectSettings/` of the host project, and the GitHub workflows.
+The repository is a Unity project hosting the `com.bazyleu.unistate` UPM package. The shipped package lives in `Assets/UniState/` — `package.json`, `README.md` and `Runtime/`, with the core state machine in `Runtime/Core/` and the optional DI integrations (VContainer, Zenject, Reflex) in `Runtime/Integrations/`, each compiled under its `UNISTATE_*_SUPPORT` define. Everything else is not shipped to consumers: `Assets/UniStateTests/` (EditMode and PlayMode tests), `Assets/Benchmarks/`, `Assets/Examples/`, `Packages/` and `ProjectSettings/` of the host project, and the GitHub workflows.
+
+## README
+The README is `Assets/UniState/README.md`, so that it ships with the package. `README.md` in the repository root is a symbolic link to it, which GitHub follows on the repository page. Edit the file in the package. Where git has symbolic links turned off (`core.symlinks=false`, the usual setting on Windows), the root file is checked out as a one-line text file that holds the path. Leave that file as it is: other content committed there becomes the target of the link, and the `readme link` workflow fails.
+
+## Context7
+`context7.json` in the repository root tells [Context7](https://context7.com/bazyleu/unistate), a service that gives the documentation of libraries to coding agents, what to read: only `Assets/UniState`, which holds the README and the source of the package. Its `rules` are sent to an agent on top of every answer about UniState. They repeat the rules of the README in short form: change them together with the README, and keep each one within 255 characters, the limit of the [schema](https://context7.com/schema/context7.json).
 
 ## Changelog
 `CHANGELOG.md` is the consumer-facing record of what changed, kept in loosely following style: a `## [Unreleased]` section on top, then one section per released version, newest first, each grouped into `### Added`, `### Changed`, `### Fixed` and `### Removed` (only the groups that apply, in that order). Sections carry no dates — the Git tag is the release record.

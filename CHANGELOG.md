@@ -6,6 +6,7 @@
 - `UniStateDebug.Dump()` — text snapshot of all running state machines for debugging, works in the Unity Editor and in development builds; in release builds the tracking is compiled out
   - Current states as a tree of nested state machines, each with its phase, the time spent in it and the `GoBack()` target; a state machine in the middle of a transition is listed with both states
   - The latest transitions, errors and run ends (exit, cancellation, failure) of all state machines
+- The package includes its `README.md`: the documentation of the installed version, with the architecture guide, can be read offline in the package folder (`Library/PackageCache/com.bazyleu.unistate@<hash>/README.md`), by people and by coding agents
 
 ### Fixed
 - `SetResolver` called while the state machine is executing applies to every state created after the call, including a state re-created by `GoBack`; states reached through transitions used to be resolved through the previous resolver until a recovery transition or the next `Execute`
