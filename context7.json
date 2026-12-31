@@ -1,0 +1,18 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "UniState",
+  "description": "High-performance async state machine and architecture framework for Unity, built on UniTask. Works with VContainer, Zenject and Reflex. The running state machines can be read as text with UniStateDebug.Dump(). UPM package: com.bazyleu.unistate.",
+  "folders": [
+    "Assets/UniState"
+  ],
+  "rules": [
+    "A state is a class derived from `StateBase` or `StateBase<TPayload>`. Its dependencies come through the constructor, and every path of `Execute()` returns a transition: `Transition.GoTo<TState>()`, `GoBack()`, `GoBackTo<TState>()` or `GoToExit()`.",
+    "Register every state and state machine in the DI container. An unregistered state compiles, and the flow fails only when it reaches that state.",
+    "Inject a state machine by its interface, `IStateMachine` or an interface that extends it, never by its class. Only the interface is registered with the resolver that the state machine needs to create states.",
+    "Whatever a state acquires, such as a subscription or a loaded view, goes into its `Disposables` at once. Do not release it in `Exit()`: `Exit()` is skipped when the state machine is canceled, and `Disposables` are released on every way out.",
+    "Start the first state machine with a token that is canceled when the game or its scope ends, not with `CancellationToken.None`, and pass the token of `Execute()` to everything that the state awaits.",
+    "Do not catch exceptions to keep a state running. The state machine reports them in `HandleError()` and, after a failed `Execute()`, goes on with the transition from `BuildRecoveryTransition()`, which is `GoBack()` by default.",
+    "Every loop of states contains a state that awaits something. A cycle of transitions without an `await` never leaves the frame.",
+    "To see what a running game is doing, call `UniState.UniStateDebug.Dump()`: it returns the running state machines, their current states and the latest transitions and errors as text."
+  ]
+}

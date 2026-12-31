@@ -1,0 +1,31 @@
+name: readme link
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  readmeLink:
+    name: README link
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # The README ships with the package, and GitHub shows it through a symbolic link in the root.
+      # Where git has symbolic links turned off, the link is a text file, and an edit of it changes the target.
+      - name: Check that README.md in the root is a link to the README of the package
+        run: |
+          mode="$(git ls-files -s README.md | cut -d' ' -f1)"
+          target="$(git cat-file -p :README.md | head -c 80)"
+          if [ "$mode" != "120000" ] || [ "$target" != "Assets/UniState/README.md" ]; then
+            echo "::error file=README.md::README.md in the root must stay a symbolic link to Assets/UniState/README.md (mode '$mode', target '$target'). Edit the file in the package."
+            exit 1
+          fi
+          test -s Assets/UniState/README.md
+          test -f Assets/UniState/README.md.meta
