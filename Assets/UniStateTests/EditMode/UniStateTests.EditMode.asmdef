@@ -4,6 +4,7 @@
     "UniState",
     "UniStateTests.Common",
     "UniTask",
+    "Reflex",
     "VContainer",
     "Zenject"
   ],

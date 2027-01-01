@@ -2386,8 +2386,8 @@ The lifecycle of a state consists of four stages, represented by the following m
     - Cleans up resources. If you inherit from `StateBase`, this method does not need implementation.
     - **Note:** If you inherit state from StateBase, do not override the Dispose method. Use [Disposables](#disposables)
       instead.
-    - If you manually implement `IState` or override `Dispose`, make it safe to call more than once. Some DI containers
-      may dispose resolved state instances again when their scope is disposed.
+    - The state machine calls it once after every visit, and nothing else does. A state is not `IDisposable`, because a
+      DI container manages everything that is. Do not add this interface to your states.
 
 #### State Transitions
 
@@ -2455,8 +2455,8 @@ public class ExampleState : StateBase
 
 Disposables are a part of `StateBase` that allow users to tie `IDisposable` references and delegates to state's
 lifetime, guaranteeing disposal and delegate execution on state's `Dispose`, without overriding the method.
-This is the recommended way to clean up resources because `StateBase` keeps disposal safe if the same state instance is
-disposed more than once by UniState and a DI container.
+This is the recommended way to clean up resources: `StateBase` releases every item exactly once, even when the same
+instance is visited and disposed several times, as a singleton state is.
 
 Disposal is exception-safe: if one of the registered disposables throws, the remaining ones are still disposed (in
 reverse registration order), and the failure is reported to the state machine's `HandleError()` as
@@ -3080,6 +3080,27 @@ The API in the table is no longer in the package: the `Add*` extensions for Refl
 | Reflex `AddSingletonState(state)` and `AddSingletonState(implementation, contract)` | `RegisterState` with the same arguments and `Lifetime.Singleton` at the end          |
 | `StateTransitionInfoExtensions.CanBeAddedToHistory()`                               | `transition != null && transition.StateBehaviourData?.ProhibitReturnToState != true` |
 
+A state is no longer `IDisposable`: `IExecutableState` declares `void Dispose()` itself. DI containers manage everything
+that is `IDisposable`, and they did so with states. Zenject created an instance of every state bound with
+`BindState<TState>()` when the container started and disposed it at the end, although no flow used it. Reflex kept every
+visited state in memory until the container ended and then disposed it a second time.
+
+States derived from `StateBase`, and states that implement `IState<T>` with a public `Dispose()`, need no changes. Check
+these places:
+
+* **Code that uses a state as `IDisposable`** no longer compiles. Replace `using` on a state, for example in a test, with
+  a call of its `Dispose()`, `Disposables.Add(state)` with `Disposables.Add(state.Dispose)`, and
+  `void IDisposable.Dispose()` with `public void Dispose()`. A check like `state is IDisposable` still compiles, but it
+  is now `false`.
+* **A state that adds `IDisposable` itself** compiles, and the container manages it as before. Remove the interface.
+* **A flow that still runs when its container ends.** Only the state machine disposes states now. Reflex used to dispose
+  the active state together with the container, and every container did so with a singleton state. Start the flow with a
+  token that is canceled when the container ends, see [Cancellation Behavior](#cancellation-behavior).
+* **The dependencies of states with Zenject** are created later, when the flow reaches the state. If a service that only
+  states depend on has to work from the start of the container, bind it with `NonLazy()`. A missing dependency no longer
+  stops the start of the container: it reaches `HandleError()` as `StateMachineErrorType.StateMachineFail`. To find it
+  without playing the game, run `Edit > Zenject > Validate Current Scenes`.
+
 ### Upgrading from Versions < 1.12.0
 
 Version 1.12.0 changes how the state machine treats `OperationCanceledException`.
@@ -3267,6 +3288,10 @@ private void BindStates(DiContainer container)
     container.BindStateAsSingle<IBarState, BarState>();
 }
 ```
+
+A state is created when the flow reaches it, so a missing dependency of a state shows up only then. To check the states
+bound with `BindState<BarState>()` and `BindStateAsSingle<BarState>()` without playing the game, run
+`Edit > Zenject > Validate Current Scenes`.
 
 ### Reflex
 
