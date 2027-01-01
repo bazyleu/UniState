@@ -18,4 +18,4 @@ Update `[Unreleased]` in the same commit that makes the change, never as a follo
 - Leave out internal-only churn (tests, benchmarks, examples, CI wiring, host project packages and settings, editor settings, formatting, README-only wording). Mention it only when it changes what ships — a raised minimum Unity version or a new integration does, a test Unity version bump does not.
 - Use a sub-bullet list under an entry when one change has several facets worth spelling out; otherwise keep it to a single line.
 
-Changes from Unreleased to specific release version would be done manually, do not edit it yourself. Do not edit any historical data in the CHANGELOG.md file.
+When releasing a version, the agent renames `## [Unreleased]` to `## [X.Y.Z]` in the release commit. Do not edit any historical data in the CHANGELOG.md file.
