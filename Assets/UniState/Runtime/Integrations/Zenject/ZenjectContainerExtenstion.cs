@@ -1,6 +1,8 @@
 #if UNISTATE_ZENJECT_SUPPORT
 
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Zenject;
 
 namespace UniState
@@ -20,7 +22,7 @@ namespace UniState
         public static ConcreteIdArgConditionCopyNonLazyBinder BindState<TState>(
             this DiContainer container)
             where TState : IExecutableState =>
-            container.BindInterfacesAndSelfTo<TState>().AsTransient();
+            container.Bind(GetTransientStateContracts<TState>(container)).To<TState>().AsTransient();
 
         public static ConcreteIdArgConditionCopyNonLazyBinder BindStateAsSingle<TState>(
             this DiContainer container)
@@ -36,6 +38,14 @@ namespace UniState
             this DiContainer container)
             where TState : TInterface, IExecutableState =>
             container.Bind<TInterface>().To<TState>().AsSingle();
+
+        // Zenject creates everything that is bound as IDisposable when the container starts. A transient state bound
+        // like that gets one more instance, which no flow uses. The state machine disposes the states it creates.
+        // The validation of Zenject creates no instances, and by default it finds the states only by this interface.
+        private static IEnumerable<Type> GetTransientStateContracts<TState>(DiContainer container) =>
+            typeof(TState).GetInterfaces()
+                .Where(contract => contract != typeof(IDisposable) || container.IsValidating)
+                .Append(typeof(TState));
 
         private static void BindStateMachineInternal<TInterface, TStateMachine>(
             this DiContainer container,

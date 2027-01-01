@@ -16,6 +16,10 @@
 - A canceled run creates no more states. It used to create a state only to dispose it, and when the container was already disposed, this re-created its singletons (VContainer) or was reported as a false `StateMachineFail`, after which `Execute` returned as if the flow had ended by itself (Reflex)
   - A transition that a state returns after the cancellation is not followed; `HandleStateChanged` receives `Canceled` before the state is disposed, as it does when `Execute` of the state throws `OperationCanceledException`
   - `Execute` called with a canceled token does not create the initial state, and `HandleStateChanged` receives `Canceled` with `PreviousStateType` set to `null`
+- **BREAKING**: Zenject `BindState<TState>()` no longer creates an instance of the state when the container starts — see "Upgrading from Versions <= 1.12.1" in the README
+  - No flow used that instance. Its constructor ran together with its dependencies, and the container called `Dispose` on it at the end, although the state had never been initialized; an exception there could leave other services of the container undisposed
+  - The state is bound to its type and to all its interfaces except `IDisposable`, because Zenject creates everything that is bound as `IDisposable` when the container starts
+  - Services that only states depend on are created, and a missing dependency of a state is reported, when the flow reaches the state, as with VContainer and Reflex
 
 ### Removed
 - **BREAKING**: Reflex `AddStateMachine`, `AddSingletonStateMachine`, `AddState` and `AddSingletonState`, marked `[Obsolete]` since 1.9.1 — use `RegisterStateMachine` and `RegisterState`, see "Upgrading from Versions <= 1.12.1" in the README

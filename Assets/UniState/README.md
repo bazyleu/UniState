@@ -3080,6 +3080,16 @@ The API in the table is no longer in the package: the `Add*` extensions for Refl
 | Reflex `AddSingletonState(state)` and `AddSingletonState(implementation, contract)` | `RegisterState` with the same arguments and `Lifetime.Singleton` at the end          |
 | `StateTransitionInfoExtensions.CanBeAddedToHistory()`                               | `transition != null && transition.StateBehaviourData?.ProhibitReturnToState != true` |
 
+With Zenject, `BindState<TState>()` no longer binds the state as `IDisposable`. Because of that binding Zenject created
+one more instance of every state when the container started, and no flow used it. Without that instance, two things
+happen later, when the flow reaches the state:
+
+* **The services that only states depend on are created.** If such a service has to work from the start of the
+  container, bind it with `NonLazy()`.
+* **A missing dependency of the state is reported.** It used to stop the start of the container. Now it reaches
+  `HandleError()` as `StateMachineErrorType.StateMachineFail`. To find it without playing the game, run
+  `Edit > Zenject > Validate Current Scenes`.
+
 ### Upgrading from Versions < 1.12.0
 
 Version 1.12.0 changes how the state machine treats `OperationCanceledException`.
@@ -3267,6 +3277,11 @@ private void BindStates(DiContainer container)
     container.BindStateAsSingle<IBarState, BarState>();
 }
 ```
+
+`BindState<BarState>()` binds the state to its type and to all its interfaces except `IDisposable`, because Zenject
+creates everything that is bound as `IDisposable` when the container starts. The state is created when the flow reaches
+it, so a missing dependency shows up only then. To check the states that are bound this way without playing the game,
+run `Edit > Zenject > Validate Current Scenes`.
 
 ### Reflex
 
