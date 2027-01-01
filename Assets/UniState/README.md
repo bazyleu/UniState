@@ -2675,7 +2675,8 @@ reported after the last state has exited and disposed. `Canceled` is reported as
 canceled through the cancellation token passed to `Execute()`; in this case `CurrentStateType` is `null`,
 `PreviousStateType` is the state that was active when cancellation was observed, and `RequestedTransition` is the last
 transition returned by a state, or `null` if cancellation happened before the first `Execute()` completed (`Canceled`
-may even be the only reported event if cancellation happens before `Started`).
+may even be the only reported event if cancellation happens before `Started`). `PreviousStateType` is `null` as well if
+the token was canceled before the state machine was started, because then no state was created.
 
 `StateMachineStateChangedData` is a readonly value type and contains state types rather than state instances. This keeps
 the hook lightweight and prevents observers from accidentally keeping disposed states alive. If the hook throws an
@@ -2775,6 +2776,8 @@ Canceling the token passed to `Execute()` aborts the run:
 * The active state's `Execute()` receives the cancellation through its token as usual.
 * `Exit()` of the active state is **not** called - cancellation is an abortive shutdown, only `Dispose()` is guaranteed
   for every created state.
+* No more states are created. If the active state does not react to the cancellation and still returns a transition, the
+  transition is not followed. A state machine that is started with a canceled token does not create its first state.
 * The `HandleStateChanged()` hook receives a terminal `Canceled` event.
 * The `OperationCanceledException` propagates out of `Execute()` to the caller; it is not passed to `HandleError()`.
 
