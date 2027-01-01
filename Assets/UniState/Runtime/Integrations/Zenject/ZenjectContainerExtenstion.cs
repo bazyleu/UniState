@@ -19,13 +19,21 @@ namespace UniState
 
         public static ConcreteIdArgConditionCopyNonLazyBinder BindState<TState>(
             this DiContainer container)
-            where TState : IExecutableState =>
-            container.BindInterfacesAndSelfTo<TState>().AsTransient();
+            where TState : IExecutableState
+        {
+            container.AddToValidation<TState>();
+
+            return container.BindInterfacesAndSelfTo<TState>().AsTransient();
+        }
 
         public static ConcreteIdArgConditionCopyNonLazyBinder BindStateAsSingle<TState>(
             this DiContainer container)
-            where TState : IExecutableState =>
-            container.BindInterfacesAndSelfTo<TState>().AsSingle();
+            where TState : IExecutableState
+        {
+            container.AddToValidation<TState>();
+
+            return container.BindInterfacesAndSelfTo<TState>().AsSingle();
+        }
 
         public static ConcreteIdArgConditionCopyNonLazyBinder BindState<TInterface, TState>(
             this DiContainer container)
@@ -67,6 +75,28 @@ namespace UniState
                 container.Bind<TStateMachine>().AsTransient();
                 interfaceBinder.AsTransient();
             }
+        }
+
+        private static void AddToValidation<TState>(this DiContainer container)
+        {
+            if (container.IsValidating)
+            {
+                container.QueueForValidate(new StateValidation<TState>(container));
+            }
+        }
+
+        // Zenject validates what it creates when the container starts, and the flow creates states later. The factories of
+        // Zenject have the same problem and are validated through the same queue.
+        private sealed class StateValidation<TState> : IValidatable
+        {
+            private readonly DiContainer _container;
+
+            public StateValidation(DiContainer container)
+            {
+                _container = container;
+            }
+
+            public void Validate() => _container.ResolveAll<TState>();
         }
     }
 }
