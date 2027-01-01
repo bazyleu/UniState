@@ -187,6 +187,7 @@ gameplay state is the simpler tool there, and UniState owns the phases around it
         + [Default Composite State](#default-composite-state)
 - [Changelog](#changelog)
 - [Upgrade Guide](#upgrade-guide)
+    * [Upgrading from Versions <= 1.12.1](#upgrading-from-versions--1121)
     * [Upgrading from Versions < 1.12.0](#upgrading-from-versions--1120)
     * [Upgrading from Versions < 1.5.0](#upgrading-from-versions--150)
 - [Integrations](#integrations)
@@ -221,7 +222,9 @@ public class MainMenuState : StateBase
 {
     public override async UniTask<StateTransitionInfo> Execute(CancellationToken token)
     {
-        // Add your state logic here
+        // Replace the delay with your state logic, such as waiting for a click on the Play button
+        await UniTask.Delay(TimeSpan.FromSeconds(1), cancellationToken: token);
+
         return Transition.GoTo<GameplayState>();
     }
 }
@@ -230,11 +233,16 @@ public class GameplayState : StateBase
 {
     public override async UniTask<StateTransitionInfo> Execute(CancellationToken token)
     {
-        // Add your state logic here
+        // Replace the delay with your state logic
+        await UniTask.Delay(TimeSpan.FromSeconds(1), cancellationToken: token);
+
         return Transition.GoBack();
     }
 }
 ```
+These two states lead to each other. Keep an `await` in such a loop: if every state in it returns at once, the state
+machine never leaves the frame, and the Editor freezes.
+
 Detailed information about creating states is
 available [here](#state-creating).
 
@@ -337,7 +345,7 @@ Each state inherits from **`StateBase`** and returns a transition that drives th
             Debug.Log("Need to roll 5+. Rolling the dice...");
             await UniTask.Delay(TimeSpan.FromSeconds(2), cancellationToken: token);
 
-            var dice = Random.Range(1, 7);
+            var dice = UnityEngine.Random.Range(1, 7);
             Debug.Log($"Dice is {dice}");
 
             if (dice > 4)
@@ -2675,7 +2683,8 @@ reported after the last state has exited and disposed. `Canceled` is reported as
 canceled through the cancellation token passed to `Execute()`; in this case `CurrentStateType` is `null`,
 `PreviousStateType` is the state that was active when cancellation was observed, and `RequestedTransition` is the last
 transition returned by a state, or `null` if cancellation happened before the first `Execute()` completed (`Canceled`
-may even be the only reported event if cancellation happens before `Started`).
+may even be the only reported event if cancellation happens before `Started`). `PreviousStateType` is `null` as well if
+the token was canceled before the state machine was started, because then no state was created.
 
 `StateMachineStateChangedData` is a readonly value type and contains state types rather than state instances. This keeps
 the hook lightweight and prevents observers from accidentally keeping disposed states alive. If the hook throws an
@@ -2775,6 +2784,8 @@ Canceling the token passed to `Execute()` aborts the run:
 * The active state's `Execute()` receives the cancellation through its token as usual.
 * `Exit()` of the active state is **not** called - cancellation is an abortive shutdown, only `Dispose()` is guaranteed
   for every created state.
+* No more states are created. If the active state does not react to the cancellation and still returns a transition, the
+  transition is not followed. A state machine that is started with a canceled token does not create its first state.
 * The `HandleStateChanged()` hook receives a terminal `Canceled` event.
 * The `OperationCanceledException` propagates out of `Execute()` to the caller; it is not passed to `HandleError()`.
 
@@ -3056,6 +3067,19 @@ changes on your side are explained in the [Upgrade Guide](#upgrade-guide) below.
 
 ## Upgrade Guide
 
+### Upgrading from Versions <= 1.12.1
+
+The API in the table is no longer in the package: the `Add*` extensions for Reflex, which were marked as obsolete in
+1.9.1, and a helper that UniState itself did not use.
+
+| Removed API                                                                         | Use Instead                                                                          |
+|-------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
+| Reflex `AddStateMachine(implementation, contract)`                                  | `RegisterStateMachine(implementation, contract)`                                     |
+| Reflex `AddSingletonStateMachine(implementation, contract)`                         | `RegisterStateMachine(implementation, contract, Lifetime.Singleton)`                 |
+| Reflex `AddState(state)` and `AddState(implementation, contract)`                   | `RegisterState` with the same arguments                                              |
+| Reflex `AddSingletonState(state)` and `AddSingletonState(implementation, contract)` | `RegisterState` with the same arguments and `Lifetime.Singleton` at the end          |
+| `StateTransitionInfoExtensions.CanBeAddedToHistory()`                               | `transition != null && transition.StateBehaviourData?.ProhibitReturnToState != true` |
+
 ### Upgrading from Versions < 1.12.0
 
 Version 1.12.0 changes how the state machine treats `OperationCanceledException`.
@@ -3250,8 +3274,11 @@ GitHub: [Reflex](https://github.com/gustavopsantos/Reflex)
 
 #### Reflex Preparation
 
-If Reflex is installed via UPM, you can skip this step and proceed directly to the [Reflex Usage](#reflex-usage)
-section.
+Reflex 14.2.0 or higher is required. Older versions do not have a method that the registration helpers use, so the
+package does not compile with them.
+
+If Reflex is installed via UPM, you can skip the rest of this step and proceed directly to the
+[Reflex Usage](#reflex-usage) section.
 
 If Reflex is not installed via UPM, manually add the `UNISTATE_REFLEX_SUPPORT` define symbol to your Scripting Define
 Symbols (Player Settings -> Player -> Scripting Define Symbols).

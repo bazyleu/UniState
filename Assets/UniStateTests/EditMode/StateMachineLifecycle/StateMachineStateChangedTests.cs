@@ -130,6 +130,19 @@ namespace UniStateTests.EditMode.StateMachineLifecycle
             Assert.AreEqual(1, resolver.SecondState.DisposeCount);
         }
 
+        [Test]
+        public void Execute_WhenStateChangedHandlerThrowsOnCanceledStart_ReportsError()
+        {
+            var stateMachine = new ThrowingStateChangedStateMachine();
+            stateMachine.SetResolver(new TestResolver());
+
+            Assert.Catch<OperationCanceledException>(() =>
+                stateMachine.Execute<FirstState>(new CancellationToken(true)).GetAwaiter().GetResult());
+
+            Assert.NotNull(stateMachine.LastError);
+            Assert.AreEqual(StateMachineErrorType.StateMachineFail, stateMachine.LastError.ErrorType);
+        }
+
         private sealed class TrackingStateMachine : StateMachine
         {
             public readonly List<StateMachineStateChangedData> Changes = new();

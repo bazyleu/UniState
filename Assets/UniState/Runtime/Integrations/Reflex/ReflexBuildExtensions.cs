@@ -57,39 +57,6 @@ namespace UniState
                 Resolution.Lazy);
         }
 
-        [Obsolete("Use RegisterStateMachine(builder, implementation, contract) or the overload with Lifetime.")]
-        public static void AddStateMachine(
-            this ContainerBuilder builder,
-            Type stateMachineImplementation,
-            Type stateMachineContract) =>
-            RegisterStateMachine(builder, stateMachineImplementation, stateMachineContract);
-
-        [Obsolete("Use RegisterStateMachine(builder, implementation, contract, Lifetime.Singleton) instead.")]
-        public static void AddSingletonStateMachine(
-            this ContainerBuilder builder,
-            Type stateMachineImplementation,
-            Type stateMachineContract) =>
-            RegisterStateMachine(builder, stateMachineImplementation, stateMachineContract, Lifetime.Singleton);
-
-        [Obsolete("Use RegisterState(builder, state) or the overload with Lifetime.")]
-        public static void AddState(this ContainerBuilder builder, Type state) =>
-            RegisterState(builder, state);
-
-        [Obsolete("Use RegisterState(builder, implementation, contract) or the overload with Lifetime.")]
-        public static void AddState(this ContainerBuilder builder, Type stateImplementation, Type stateContract) =>
-            RegisterState(builder, stateImplementation, stateContract);
-
-        [Obsolete("Use RegisterState(builder, state, Lifetime.Singleton) instead.")]
-        public static void AddSingletonState(this ContainerBuilder builder, Type state) =>
-            RegisterState(builder, state, Lifetime.Singleton);
-
-        [Obsolete("Use RegisterState(builder, implementation, contract, Lifetime.Singleton) instead.")]
-        public static void AddSingletonState(
-            this ContainerBuilder builder,
-            Type stateImplementation,
-            Type stateContract) =>
-            RegisterState(builder, stateImplementation, stateContract, Lifetime.Singleton);
-
         private static void ValidateStateBindingInput(Type stateImplementation, Type stateContract)
         {
             ValidateStateBindingInput(stateImplementation);

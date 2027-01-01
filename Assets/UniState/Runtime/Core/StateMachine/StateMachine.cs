@@ -96,7 +96,12 @@ namespace UniState
 
             try
             {
+                // The tracker lists a run by its state, so it gets the state even if the run is canceled already.
                 _tracker?.BeginStateCreation(initialTransition);
+
+                // A canceled run creates no states: the container that would create them may be disposed already.
+                token.ThrowIfCancellationRequested();
+
                 activeStateMetadata.BuildState(initialTransition, initialTransition.StateBehaviourData);
                 _tracker?.EndStateCreation();
 
@@ -113,7 +118,7 @@ namespace UniState
 
                 transitionInfo = await ExecuteSafe(activeStateMetadata.State, token);
 
-                ProcessTransitionInfo(transitionInfo, activeStateMetadata, nextStateMetadata);
+                ProcessTransitionInfo(transitionInfo, activeStateMetadata, nextStateMetadata, token);
 
                 while (!nextStateMetadata.IsEmpty && !token.IsCancellationRequested)
                 {
@@ -144,7 +149,7 @@ namespace UniState
 
                     transitionInfo = await ExecuteSafe(activeStateMetadata.State, token);
 
-                    ProcessTransitionInfo(transitionInfo, activeStateMetadata, nextStateMetadata);
+                    ProcessTransitionInfo(transitionInfo, activeStateMetadata, nextStateMetadata, token);
                 }
 
                 var exitedTransition = activeStateMetadata.TransitionInfo;
@@ -231,9 +236,13 @@ namespace UniState
 
         private void ProcessTransitionInfo(StateTransitionInfo nextTransition,
             StateWithMetadata activeState,
-            StateWithMetadata nextState)
+            StateWithMetadata nextState,
+            CancellationToken token)
         {
             nextState.Clear();
+
+            // A state can return a transition although the run is canceled. Such a transition is not followed.
+            token.ThrowIfCancellationRequested();
 
             if (nextTransition.Transition == TransitionType.Exit)
             {

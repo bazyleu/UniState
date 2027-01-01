@@ -13,6 +13,13 @@
 - `[StateBehaviour]` is no longer ignored for a state requested through an interface or an abstract class (`Transition.GoTo<IFooState>()`): `ProhibitReturnToState` and `InitializeOnStateTransition` are read from the class of the created state
 - A state that returns `null` from `Execute` no longer stops the state machine with a `NullReferenceException`; the failure reaches `HandleError` as `StateMachineErrorType.StateExecuting` with the state and a descriptive `InvalidOperationException`, followed by the recovery transition
 - The history of a finished run, together with the payloads of its states, is released when the run ends instead of at the start of the next run
+- A canceled run creates no more states. It used to create a state only to dispose it, and when the container was already disposed, this re-created its singletons (VContainer) or was reported as a false `StateMachineFail`, after which `Execute` returned as if the flow had ended by itself (Reflex)
+  - A transition that a state returns after the cancellation is not followed; `HandleStateChanged` receives `Canceled` before the state is disposed, as it does when `Execute` of the state throws `OperationCanceledException`
+  - `Execute` called with a canceled token does not create the initial state, and `HandleStateChanged` receives `Canceled` with `PreviousStateType` set to `null`
+
+### Removed
+- **BREAKING**: Reflex `AddStateMachine`, `AddSingletonStateMachine`, `AddState` and `AddSingletonState`, marked `[Obsolete]` since 1.9.1 — use `RegisterStateMachine` and `RegisterState`, see "Upgrading from Versions <= 1.12.1" in the README
+- **BREAKING**: `StateTransitionInfoExtensions.CanBeAddedToHistory()`, which the package itself did not use — see the same section of the README
 
 
 ## [1.12.1]
