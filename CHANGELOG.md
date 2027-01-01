@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.13.0]
 
 ### Added
 - `UniStateDebug.Dump()` — text snapshot of all running state machines for debugging, works in the Unity Editor and in development builds; in release builds the tracking is compiled out
