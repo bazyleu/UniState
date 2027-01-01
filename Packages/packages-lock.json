@@ -5,14 +5,14 @@
       "depth": 0,
       "source": "git",
       "dependencies": {},
-      "hash": "809d23edae0df58fd0f61b4b6f67855c59d1b2fb"
+      "hash": "2e993ff18f28c931602a07292df0b0804eebef99"
     },
     "com.gustavopsantos.reflex": {
-      "version": "https://github.com/gustavopsantos/reflex.git?path=/Assets/Reflex/#14.3.0",
+      "version": "https://github.com/gustavopsantos/reflex.git?path=/Assets/Reflex/#14.3.1",
       "depth": 0,
       "source": "git",
       "dependencies": {},
-      "hash": "86569ca217b989a8cec9db1e37f81c44130d23f1"
+      "hash": "55423389e8d443f18090720891af52d9952d6e5e"
     },
     "com.svermeulen.extenject": {
       "version": "https://github.com/Mathijs-Bakker/Extenject.git?path=UnityProject/Assets/Plugins/Zenject/Source",
@@ -115,7 +115,7 @@
       "depth": 0,
       "source": "git",
       "dependencies": {},
-      "hash": "260808fcc02f012c9153dc770aa8c4cf72e4afe0"
+      "hash": "6e6972730ce316fab2408f20e7a160aec070e48b"
     },
     "com.unity.modules.ai": {
       "version": "1.0.0",
