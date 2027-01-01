@@ -91,7 +91,9 @@ namespace UniStateTests.EditMode.StateMachineLifecycle
             Assert.AreEqual(1, _scenario.Changes.Count);
             Assert.IsNull(canceled.PreviousStateType);
             Assert.IsNull(canceled.RequestedTransition);
-            CollectionAssert.AreEqual(new[] { "canceled" }, DumpHelper.GetRecentEvents());
+            CollectionAssert.AreEqual(
+                new[] { "start -> FirstState", "FirstState -> canceled" },
+                DumpHelper.GetRecentEvents());
         }
 
         private StateMachineStateChangedData RunUntilCanceled<TState>() where TState : class, IState<EmptyPayload>

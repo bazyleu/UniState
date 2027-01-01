@@ -96,10 +96,12 @@ namespace UniState
 
             try
             {
+                // The tracker lists a run by its state, so it gets the state even if the run is canceled already.
+                _tracker?.BeginStateCreation(initialTransition);
+
                 // A canceled run creates no states: the container that would create them may be disposed already.
                 token.ThrowIfCancellationRequested();
 
-                _tracker?.BeginStateCreation(initialTransition);
                 activeStateMetadata.BuildState(initialTransition, initialTransition.StateBehaviourData);
                 _tracker?.EndStateCreation();
 

@@ -247,6 +247,19 @@ namespace UniStateTests.EditMode.Debugging
             CollectionAssert.AreEqual(new[] { "WaitingState -> canceled" }, DumpHelper.GetRecentEvents());
         }
 
+        [Test]
+        public void Dump_AfterRunWithCanceledToken_ShowsNewStateMachineSeparately()
+        {
+            Run<RestartingState>();
+            Run<WaitingState>();
+
+            CollectionAssert.AreEqual(new[]
+            {
+                "RestartingState  Execute",
+                "WaitingState  Execute"
+            }, DumpHelper.GetStateMachines());
+        }
+
         private void Run<TState>() where TState : class, IState<EmptyPayload> =>
             _resolver.CreateStateMachine().Execute<TState>(_source.Token).Forget();
 
@@ -293,6 +306,7 @@ namespace UniStateTests.EditMode.Debugging
                     [typeof(GoToUnregisteredState)] = () => new GoToUnregisteredState(),
                     [typeof(BrokenExceptionState)] = () => new BrokenExceptionState(),
                     [typeof(SignalState)] = () => new SignalState(Signal),
+                    [typeof(RestartingState)] = () => new RestartingState(CreateStateMachine()),
                     [typeof(CompositeState)] = () => new CompositeState(),
                     [typeof(IEnumerable<ISubState<CompositeState, EmptyPayload>>)] =
                         () => new[] { new SubState(CreateStateMachine()) }
@@ -552,6 +566,25 @@ namespace UniStateTests.EditMode.Debugging
                 await _signal.Task;
 
                 return Transition.GoTo<WaitingState>();
+            }
+        }
+
+        // Runs its state machine while it is being created, and once more with a canceled token.
+        private sealed class RestartingState : StateBase
+        {
+            private readonly IStateMachine _nestedMachine;
+
+            public RestartingState(IStateMachine nestedMachine)
+            {
+                _nestedMachine = nestedMachine;
+                _nestedMachine.Execute<GoToExitState>(CancellationToken.None).Forget();
+            }
+
+            public override UniTask<StateTransitionInfo> Execute(CancellationToken token)
+            {
+                _nestedMachine.Execute<GoToExitState>(new CancellationToken(true)).Forget();
+
+                return UniTask.Never<StateTransitionInfo>(token);
             }
         }
 

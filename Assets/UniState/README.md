@@ -3072,13 +3072,13 @@ changes on your side are explained in the [Upgrade Guide](#upgrade-guide) below.
 The API in the table is no longer in the package: the `Add*` extensions for Reflex, which were marked as obsolete in
 1.9.1, and a helper that UniState itself did not use.
 
-| Removed API                                                                         | Use Instead                                                                 |
-|-------------------------------------------------------------------------------------|-----------------------------------------------------------------------------|
-| Reflex `AddStateMachine(implementation, contract)`                                  | `RegisterStateMachine(implementation, contract)`                            |
-| Reflex `AddSingletonStateMachine(implementation, contract)`                         | `RegisterStateMachine(implementation, contract, Lifetime.Singleton)`        |
-| Reflex `AddState(state)` and `AddState(implementation, contract)`                   | `RegisterState` with the same arguments                                     |
-| Reflex `AddSingletonState(state)` and `AddSingletonState(implementation, contract)` | `RegisterState` with the same arguments and `Lifetime.Singleton` at the end |
-| `StateTransitionInfoExtensions.CanBeAddedToHistory()`                               | `transition.StateBehaviourData?.ProhibitReturnToState != true`              |
+| Removed API                                                                         | Use Instead                                                                          |
+|-------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
+| Reflex `AddStateMachine(implementation, contract)`                                  | `RegisterStateMachine(implementation, contract)`                                     |
+| Reflex `AddSingletonStateMachine(implementation, contract)`                         | `RegisterStateMachine(implementation, contract, Lifetime.Singleton)`                 |
+| Reflex `AddState(state)` and `AddState(implementation, contract)`                   | `RegisterState` with the same arguments                                              |
+| Reflex `AddSingletonState(state)` and `AddSingletonState(implementation, contract)` | `RegisterState` with the same arguments and `Lifetime.Singleton` at the end          |
+| `StateTransitionInfoExtensions.CanBeAddedToHistory()`                               | `transition != null && transition.StateBehaviourData?.ProhibitReturnToState != true` |
 
 ### Upgrading from Versions < 1.12.0
 
