@@ -17,6 +17,10 @@
   - A transition that a state returns after the cancellation is not followed
   - `Execute` called with a canceled token does not create the initial state, and `HandleStateChanged` receives `Canceled` with `PreviousStateType` set to `null`
 
+### Removed
+- **BREAKING**: Reflex `AddStateMachine`, `AddSingletonStateMachine`, `AddState` and `AddSingletonState`, marked `[Obsolete]` since 1.9.1 — use `RegisterStateMachine` and `RegisterState`, see "Upgrading from Versions <= 1.12.1" in the README
+- **BREAKING**: `StateTransitionInfoExtensions.CanBeAddedToHistory()`, which the package itself did not use — see the same section of the README
+
 
 ## [1.12.1]
 
