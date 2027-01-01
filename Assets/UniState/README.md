@@ -222,7 +222,9 @@ public class MainMenuState : StateBase
 {
     public override async UniTask<StateTransitionInfo> Execute(CancellationToken token)
     {
-        // Add your state logic here
+        // Replace the delay with your state logic, such as waiting for a click on the Play button
+        await UniTask.Delay(TimeSpan.FromSeconds(1), cancellationToken: token);
+
         return Transition.GoTo<GameplayState>();
     }
 }
@@ -231,11 +233,16 @@ public class GameplayState : StateBase
 {
     public override async UniTask<StateTransitionInfo> Execute(CancellationToken token)
     {
-        // Add your state logic here
+        // Replace the delay with your state logic
+        await UniTask.Delay(TimeSpan.FromSeconds(1), cancellationToken: token);
+
         return Transition.GoBack();
     }
 }
 ```
+These two states lead to each other. Keep an `await` in such a loop: if every state in it returns at once, the state
+machine never leaves the frame, and the Editor freezes.
+
 Detailed information about creating states is
 available [here](#state-creating).
 
@@ -338,7 +345,7 @@ Each state inherits from **`StateBase`** and returns a transition that drives th
             Debug.Log("Need to roll 5+. Rolling the dice...");
             await UniTask.Delay(TimeSpan.FromSeconds(2), cancellationToken: token);
 
-            var dice = Random.Range(1, 7);
+            var dice = UnityEngine.Random.Range(1, 7);
             Debug.Log($"Dice is {dice}");
 
             if (dice > 4)
@@ -3267,8 +3274,11 @@ GitHub: [Reflex](https://github.com/gustavopsantos/Reflex)
 
 #### Reflex Preparation
 
-If Reflex is installed via UPM, you can skip this step and proceed directly to the [Reflex Usage](#reflex-usage)
-section.
+Reflex 14.2.0 or higher is required. Older versions do not have a method that the registration helpers use, so the
+package does not compile with them.
+
+If Reflex is installed via UPM, you can skip the rest of this step and proceed directly to the
+[Reflex Usage](#reflex-usage) section.
 
 If Reflex is not installed via UPM, manually add the `UNISTATE_REFLEX_SUPPORT` define symbol to your Scripting Define
 Symbols (Player Settings -> Player -> Scripting Define Symbols).
